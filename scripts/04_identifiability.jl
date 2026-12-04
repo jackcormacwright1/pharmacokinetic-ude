@@ -92,13 +92,24 @@ one_compartment = @ODEmodel(
 # multiplying the dose and the volume by the same factor leaves the observed concentration exactly
 # unchanged. Nothing downstream of that scaling can be pinned down.
 #
-# In the actual experiment the dose is known: subject 1 swallowed 4.02 mg/kg and it is recorded in the
-# data. `known_ic` says so. The hand derivation in the companion repository assumed it throughout — it
-# writes the dose D explicitly into the Bateman function — so the known-dose case is the one that
-# derivation is a claim about, and the first run of this script asked the wrong question.
+# The actual experiment fixes the entire initial state, not just part of it. Subject 1 swallowed
+# 4.02 mg/kg, which is recorded, **and** had no theophylline in the blood beforehand. The Bateman
+# function in the companion repository encodes both: the dose D appears in the numerator and the blood
+# compartment starts empty. `known_ic` has to say both, and it takes two corrections to get here.
+#
+# The first run of this script declared nothing known and found almost nothing identifiable — an
+# unknown dose alone sinks it, since scaling dose and volume together leaves the concentration
+# unchanged. The second declared the dose known and still returned CL as only locally identifiable,
+# because the blood compartment's starting value was left free, which adds a second exponential with a
+# free amplitude to the observable curve.
+#
+# The lesson generalises past this model: a structural identifiability verdict is a statement about the
+# experiment you described, and it is easy to describe an experiment as less informative than the one
+# that was actually run. Under-declare what is known and the method reports a pessimism that belongs to
+# the description rather than to the science.
 
-report("ONE COMPARTMENT - dose unknown", one_compartment)
-report("ONE COMPARTMENT - dose known", one_compartment, known = [gut])
+report("ONE COMPARTMENT - generic initial conditions", one_compartment)
+report("ONE COMPARTMENT - the experiment's initial state", one_compartment, known = [gut, central])
 
 
 # --- two compartments, oral ----------------------------------------------------------------------
@@ -112,8 +123,9 @@ two_compartment = @ODEmodel(
     y(t) = central(t) / V1
 )
 
-report("TWO COMPARTMENTS - dose unknown", two_compartment)
-report("TWO COMPARTMENTS - dose known", two_compartment, known = [gut])
+report("TWO COMPARTMENTS - generic initial conditions", two_compartment)
+report("TWO COMPARTMENTS - the experiment's initial state", two_compartment,
+       known = [gut, central, peri])
 
 println("=" ^ 72)
 println("""

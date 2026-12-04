@@ -185,8 +185,26 @@ the observable content of the curve is the *set* of two exponential rates plus o
 does not say which rate is absorption, which is the flip-flop, so `ka` and `V` should be `:locally`,
 while `CL = ke·V` maps under the exchange to `ka·(V·ke/ka) = ke·V` and should be `:globally`.
 
-**Dose-known results pending** — the prediction is on record above and goes here once run, rather than
-being filled in from expectation.
+**The dose-known run refuted it too**, though it moved a long way: `ka` and `V` came back `:locally` as
+predicted, but `CL` was `:locally` rather than `:globally`. The reason is again in the output —
+`central(0) => :locally`. Declaring the dose known left the *blood* compartment's starting value free,
+and a free `central(0)` adds a second exponential with its own amplitude to the observable curve. That
+extra freedom is what costs `CL` its global identifiability. The real experiment fixes both: subject 1
+swallowed 4.02 mg/kg **and** had no theophylline in the blood beforehand, which is exactly what the
+Bateman function encodes — `D` in the numerator, blood starting empty. The script now declares the
+whole initial state.
+
+Two wrong runs, both the same mistake: **under-declaring what the experiment fixes.** That is worth more
+than the right answer will be, because it generalises. A structural identifiability verdict is a
+statement about *the experiment you described*; describe it as less informative than the one actually
+run and the method reports a pessimism belonging to your description rather than to the science — with
+exactly the same authority as a real result, and no flag saying you forgot something.
+
+It is the mirror image of the failure both repositories are about. There, numbers that are not
+measurements get used as though they were. Here, a tool calls things unknowable that the experiment
+knows perfectly well, because nobody told it.
+
+**Final results pending** — they go here once the corrected specification has been run and read.
 
 ### Identifiability without a profile likelihood
 
