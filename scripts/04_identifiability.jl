@@ -127,6 +127,52 @@ report("TWO COMPARTMENTS - generic initial conditions", two_compartment)
 report("TWO COMPARTMENTS - the experiment's initial state", two_compartment,
        known = [gut, central, peri])
 
+# --- why the symbolic verdict and the hand derivation disagree ---------------------------------
+#
+# With the experiment's initial state declared, the analysis above returns every parameter as globally
+# identifiable. The companion repository derives the opposite for the one-compartment model, and
+# confirms it numerically: exchanging the rates and rescaling the volume reproduces the observed curve
+# to 5e-15 mg/L on all twelve subjects.
+#
+# Both are right, and the reason is worth more than either result.
+#
+# `known_ic` means the initial conditions are known *generic* values, and structural identifiability is
+# a generic property — it asks whether identifiability holds for almost all parameter values, ignoring
+# sets of measure zero. The flip-flop lives on exactly such a set. It requires the blood compartment to
+# start at precisely zero, and it collapses the instant that value is anything else. A generic analysis
+# is therefore correct to call the model identifiable, and correct in a way that is useless here,
+# because `central(0) = 0` is not an exotic corner of parameter space. It is every oral dosing study
+# ever run: the drug is not in the blood before it is swallowed.
+#
+# The arithmetic below makes the point concrete rather than taking it on trust.
+
+println("=" ^ 72)
+println("WHY THE SYMBOLIC AND NUMERICAL ANSWERS DISAGREE")
+println("=" ^ 72)
+
+let dose = 4.02, ka = 1.7774, cl = 0.01992, volume = 0.3693
+    ke = cl / volume
+    # The mirror solution: exchange the rates, rescale the volume, leave clearance alone.
+    ka_mirror, volume_mirror = ke, volume * ke / ka
+    ke_mirror = cl / volume_mirror
+    times = range(0.01, 25.0, length = 400)
+
+    concentration(a, e, v, start) =
+        @. dose * a / (v * (a - e)) * (exp(-e * times) - exp(-a * times)) + start * exp(-e * times) / v
+
+    println("  subject 1's fit, against its flip-flop mirror, for different starting blood levels:\n")
+    for start in (0.0, 1e-6, 0.01, 0.5)
+        gap = maximum(abs.(concentration(ka, ke, volume, start) .-
+                           concentration(ka_mirror, ke_mirror, volume_mirror, start)))
+        @printf("      blood starts at %-8s  largest difference %.3e mg/L\n", start, gap)
+    end
+    println("""
+      At exactly zero the two parameter sets are indistinguishable to floating point. At one part in
+      a million they are already ten orders of magnitude apart. The non-identifiability is real and
+      it is confined to a single point — the point every oral study is conducted at.
+""")
+end
+
 println("=" ^ 72)
 println("""
 Reading this.

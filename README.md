@@ -153,58 +153,64 @@ scripts/            01 recovery, 02 ensemble, 03 figures, 04 symbolic identifiab
 test/runtests.jl    33 tests: solver against algebra, fitting against known truth, and the claims above
 ```
 
-### Symbolic identifiability of the mechanistic models
+### Symbolic identifiability, and a method certifying what it should not
 
 `scripts/04_identifiability.jl` takes the question to a computer algebra system.
 [`StructuralIdentifiability.jl`](https://docs.sciml.ai/StructuralIdentifiability/dev/) answers from the
-equations alone — no data, no optimiser, no starting point — and labels each parameter `:globally`
-identifiable (one value fits the output), `:locally` (finitely many fit, and no experiment of this
-design can choose between them) or `:nonidentifiable` (a continuum fits).
+equations alone — no data, no optimiser, no starting point — labelling each parameter `:globally`
+identifiable (one value fits the output), `:locally` (finitely many fit) or `:nonidentifiable` (a
+continuum fits). A numerical result says *this experiment* failed to determine a parameter. A symbolic
+one says *no experiment of this design ever could*.
 
-The distinction is the one worth having. A numerical result says *this experiment* failed to determine
-a parameter. A symbolic one says *no experiment of this design ever could*.
+The companion repository derives the flip-flop by hand and confirms it numerically, and a hand
+derivation is a claim. The prediction here was that the CAS would agree: `CL => :globally` with `ka` and
+`V` merely `:locally`, the real solution and its mirror.
 
-The companion repository's flip-flop was derived by hand and then confirmed numerically, and a hand
-derivation is a claim. The prediction: the one-compartment model should return `CL => :globally` with
-`ka` and `V` merely `:locally` — the real solution and its mirror.
+**It took three runs, and the prediction was wrong every time.**
 
-**The first run refuted it**, returning `ka => :locally` and everything else, `CL` included,
-`:nonidentifiable`. The hand derivation was not what failed; the model specification was. By default the
-analysis treats every initial condition as an unknown, which here means **the dose is unknown** — and an
-unknown dose is fatal for a reason that has nothing to do with pharmacology, since multiplying the dose
-and the volume by the same factor leaves the observed concentration exactly unchanged. `V` goes, and
-`CL = ke·V` goes with it. The companion repository's derivation assumes a known dose throughout, writing
-`D` explicitly into the Bateman function, so the two were answering different questions.
+**Run 1** returned `ka => :locally` and everything else, `CL` included, `:nonidentifiable`. The model
+specification was at fault, not the derivation: by default every initial condition is an unknown, so
+the **dose** was unknown — and scaling dose and volume together leaves the observed concentration
+identical, which sinks `V`, and `CL = ke·V` with it.
 
-The tell was in the output: `gut(t)` and `central(t)` appear in the non-identifiable list, which is the
-analysis reporting the initial conditions as unknowns.
+**Run 2** declared the dose known and returned `ka` and `V` as `:locally` but `CL` still only
+`:locally`. The tell was again in the output: `central(0) => :locally`. Declaring the dose left the
+*blood* compartment's start free, and a free `central(0)` adds a second exponential with its own
+amplitude to the observable curve.
 
-The script now runs both cases, because the gap between them is a result in its own right: it prices
-what knowing the dose buys you. With the dose known the restated prediction is the original one, since
-the observable content of the curve is the *set* of two exponential rates plus one amplitude — the set
-does not say which rate is absorption, which is the flip-flop, so `ka` and `V` should be `:locally`,
-while `CL = ke·V` maps under the exchange to `ka·(V·ke/ka) = ke·V` and should be `:globally`.
+Both failures are the same error — **under-declaring what the experiment fixes** — and it generalises
+well past this model. A structural identifiability verdict describes *the experiment you specified*.
+Specify one less informative than the experiment actually run, and the method reports a pessimism
+belonging to your specification rather than to the science, with the same authority as a real result
+and no indication that anything was omitted.
 
-**The dose-known run refuted it too**, though it moved a long way: `ka` and `V` came back `:locally` as
-predicted, but `CL` was `:locally` rather than `:globally`. The reason is again in the output —
-`central(0) => :locally`. Declaring the dose known left the *blood* compartment's starting value free,
-and a free `central(0)` adds a second exponential with its own amplitude to the observable curve. That
-extra freedom is what costs `CL` its global identifiability. The real experiment fixes both: subject 1
-swallowed 4.02 mg/kg **and** had no theophylline in the blood beforehand, which is exactly what the
-Bateman function encodes — `D` in the numerator, blood starting empty. The script now declares the
-whole initial state.
+**Run 3** declared the whole initial state and returned **every parameter globally identifiable, in
+both models**. Which contradicts the flip-flop outright — a result verified numerically to 5e-15 mg/L
+on all twelve subjects.
 
-Two wrong runs, both the same mistake: **under-declaring what the experiment fixes.** That is worth more
-than the right answer will be, because it generalises. A structural identifiability verdict is a
-statement about *the experiment you described*; describe it as less informative than the one actually
-run and the method reports a pessimism belonging to your description rather than to the science — with
-exactly the same authority as a real result, and no flag saying you forgot something.
+**Both are correct.** Testing the mirror solution at a range of starting blood concentrations:
 
-It is the mirror image of the failure both repositories are about. There, numbers that are not
-measurements get used as though they were. Here, a tool calls things unknowable that the experiment
-knows perfectly well, because nobody told it.
+| blood starts at | largest difference between the two parameter sets |
+|---|---|
+| 0.0 | 1.8e-15 mg/L |
+| 1e-6 | 8.5e-5 |
+| 0.01 | 0.85 |
+| 0.5 | 42.5 |
 
-**Final results pending** — they go here once the corrected specification has been run and read.
+The flip-flop holds at `central(0) = 0` and nowhere else. Structural identifiability is a *generic*
+property — it asks whether identifiability holds for almost all values, discarding sets of measure
+zero — and `known_ic` supplies known **generic** initial conditions. The flip-flop lives on exactly such
+a set, so the CAS is right, and right in a way that is useless here:
+
+> **Generic structural identifiability analysis can certify a model as fully identifiable while a real
+> non-identifiability holds exactly at the initial condition every experiment of that design uses.**
+
+`central(0) = 0` is not an exotic corner of parameter space. It is every oral dosing study ever run —
+the drug is not in the blood before it is swallowed. The tool reports `:globally` with complete
+authority and no indication that the experimentally universal case is the one it discarded.
+
+That is the same shape as the finding in both companion repositories — a number carrying more authority
+than its derivation supports — one level up, about the method rather than the data.
 
 ### Identifiability without a profile likelihood
 
