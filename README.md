@@ -133,6 +133,7 @@ julia --project -e 'using Pkg; Pkg.test()'          # 33 tests
 julia --project scripts/01_recovery.jl              # known truth, with and without noise
 julia --project scripts/02_ensemble.jl              # twenty fits to real data (slow)
 julia --project scripts/03_figures.jl               # figures, from the CSVs the above wrote
+julia --project scripts/04_identifiability.jl       # symbolic check of the mechanistic models
 ```
 
 `--project` tells Julia to use this directory's `Project.toml` as the active environment rather than the
@@ -148,9 +149,28 @@ src/
   data.jl           the Theophylline data and its two quirks
   models.jl         mechanistic model, the UDE, and the scaling that makes it trainable
   fitting.jl        fitting both models, and the ensemble that stands in for a profile likelihood
-scripts/            01 recovery, 02 ensemble, 03 figures
+scripts/            01 recovery, 02 ensemble, 03 figures, 04 symbolic identifiability
 test/runtests.jl    33 tests: solver against algebra, fitting against known truth, and the claims above
 ```
+
+### Symbolic identifiability of the mechanistic models
+
+`scripts/04_identifiability.jl` takes the question to a computer algebra system.
+[`StructuralIdentifiability.jl`](https://docs.sciml.ai/StructuralIdentifiability/dev/) answers from the
+equations alone — no data, no optimiser, no starting point — and labels each parameter `:globally`
+identifiable (one value fits the output), `:locally` (finitely many fit, and no experiment of this
+design can choose between them) or `:nonidentifiable` (a continuum fits).
+
+The distinction is the one worth having. A numerical result says *this experiment* failed to determine
+a parameter. A symbolic one says *no experiment of this design ever could*.
+
+The companion repository's flip-flop was derived by hand and then confirmed numerically, and a hand
+derivation is a claim. The prediction this script tests is written into its header: the one-compartment
+model should return `CL => :globally` with `ka` and `V` merely `:locally` — the real solution and its
+mirror. If it returns anything else, the hand derivation is wrong.
+
+**Results pending** — the script is written and the prediction is on record; the output goes here once
+it has been run and read, rather than being filled in from expectation.
 
 ### Identifiability without a profile likelihood
 
