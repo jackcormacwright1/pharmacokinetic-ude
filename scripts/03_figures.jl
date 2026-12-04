@@ -22,6 +22,7 @@ const TRUTH_COLOUR = :black
 const CASE_COLOURS = ["#2b6cb0", "#c05621"]     # noise-free, realistic noise
 const LEARNED_COLOUR = "#c05621"
 const BAND_COLOUR = "#2b6cb0"
+const INK = "#1a202c"
 
 # --- figure 1: recovery against a known truth ---------------------------------------------------
 
@@ -96,13 +97,26 @@ if isfile(paired_path)
                        ylabel = "UDE: fold error",
                        xscale = :log10, yscale = :log10, legend = :outerbottom,
                        title = "Same thirty noisy datasets, both models, paired by draw")
-    limit = max(maximum(ude.ka_fold_error), maximum(ude.V_fold_error), 2.0) * 1.3
+    # Both axes share one window, because the diagonal only means "equal error" if they do. A handful
+    # of UDE fits are degenerate — errors of 1e4 and worse — and scaling to them pushes the other
+    # fifty-odd points into a corner where the comparison is unreadable. The window covers the bulk and
+    # the count beyond it is stated, which is the same treatment the README gives the clearance
+    # fold-range: a distribution rather than a worst case.
+    limit = 20.0
+    beyond = count(>(limit), vcat(ude.ka_fold_error, ude.V_fold_error))
     Plots.plot!(plot3, [1.0, limit], [1.0, limit], color = TRUTH_COLOUR, linestyle = :dash,
                 linewidth = 1.5, label = "equal error (below this line the UDE is better)")
     Plots.scatter!(plot3, mech.ka_fold_error, ude.ka_fold_error,
                    color = CASE_COLOURS[1], markerstrokewidth = 0, markersize = 5, label = "ka")
     Plots.scatter!(plot3, mech.V_fold_error, ude.V_fold_error,
                    color = CASE_COLOURS[2], markerstrokewidth = 0, markersize = 5, label = "V")
+    Plots.xlims!(plot3, 0.95, limit)
+    Plots.ylims!(plot3, 0.95, limit)
+    if beyond > 0
+        Plots.annotate!(plot3, 1.6, limit * 0.55,
+                        Plots.text("$beyond of 60 points lie above this window,\nall of them UDE fits",
+                                   8, :left, INK))
+    end
     Plots.savefig(plot3, joinpath(FIGURES, "fig3_paired.png"))
     println("wrote figures/fig1_recovery.png, fig2_ensemble.png and fig3_paired.png")
 else
