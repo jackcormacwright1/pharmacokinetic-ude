@@ -4,4 +4,4 @@ Manifest.toml
 *.jl.mem
 /docs/build/
 .DS_Store
-run.log
+*.log
