@@ -44,12 +44,14 @@ import Printf: @printf
 
 Run the analysis and print the verdict for each parameter, grouped so the answer is legible.
 """
-function report(name::String, model)
+function report(name::String, model; known = nothing)
     println("=" ^ 72)
     println(name)
     println("=" ^ 72)
 
-    elapsed = @elapsed result = assess_identifiability(model)
+    elapsed = @elapsed result = known === nothing ?
+        assess_identifiability(model) :
+        assess_identifiability(model, known_ic = known)
     @printf("  computed in %.1fs\n\n", elapsed)
 
     labels = (globally = "globally identifiable  (one value fits)",
@@ -83,7 +85,21 @@ one_compartment = @ODEmodel(
     y(t) = central(t) / V
 )
 
-report("ONE COMPARTMENT, ORAL DOSE", one_compartment)
+# Two questions, not one, and the difference between them turns out to matter more than either.
+#
+# By default the analysis treats every initial condition as an unknown to be estimated alongside the
+# parameters. For this model that means the dose is unknown — and an unknown dose is fatal, because
+# multiplying the dose and the volume by the same factor leaves the observed concentration exactly
+# unchanged. Nothing downstream of that scaling can be pinned down.
+#
+# In the actual experiment the dose is known: subject 1 swallowed 4.02 mg/kg and it is recorded in the
+# data. `known_ic` says so. The hand derivation in the companion repository assumed it throughout — it
+# writes the dose D explicitly into the Bateman function — so the known-dose case is the one that
+# derivation is a claim about, and the first run of this script asked the wrong question.
+
+report("ONE COMPARTMENT - dose unknown", one_compartment)
+report("ONE COMPARTMENT - dose known", one_compartment, known = [gut])
+
 
 # --- two compartments, oral ----------------------------------------------------------------------
 #
@@ -96,23 +112,28 @@ two_compartment = @ODEmodel(
     y(t) = central(t) / V1
 )
 
-report("TWO COMPARTMENTS, ORAL DOSE", two_compartment)
+report("TWO COMPARTMENTS - dose unknown", two_compartment)
+report("TWO COMPARTMENTS - dose known", two_compartment, known = [gut])
 
 println("=" ^ 72)
 println("""
-Reading this against the companion repository.
+Reading this.
 
-`:locally` on ka and V in the one-compartment model is the flip-flop: finitely many parameter sets give
-the identical curve, so a fit returns whichever its starting point was nearest, and the confidence
-interval printed beside it describes only the branch it landed in. The companion repository finds that
-numerically — the mirror solution agrees to 5e-15 mg/L on all twelve subjects, and one subject's
-unconstrained fit landed on the branch whose volume of distribution is below plasma volume.
+The two cases ask different questions, and the gap between them is the finding. With the dose unknown,
+scaling the dose and the volume together leaves the observed concentration identical, so almost nothing
+survives. With the dose known — which it is, in any real study — that freedom is gone and what remains
+undetermined is a property of the model rather than of the bookkeeping.
 
-`:globally` on CL would mean the quantity a clinician doses on is determined even though the two
-parameters it is computed from are not. That is the useful half of the result and it is worth more than
-the negative half.
+`:locally` means finitely many parameter sets produce the identical output. A fit returns whichever its
+starting point was nearest, and the confidence interval printed beside it describes only that branch.
+The companion repository finds this numerically for the one-compartment model: the mirror solution
+agrees to 5e-15 mg/L on all twelve subjects, and one subject's unconstrained fit landed on the branch
+whose volume of distribution is below plasma volume.
 
-Whatever the verdicts are, they come from the equations alone — no data, no optimiser, no starting
-point. They describe what no experiment of this design could ever resolve, as distinct from what this
-particular experiment happened not to.
+Anything `:globally` is determined despite that — identifiable even though the parameters it is built
+from may not be.
+
+These verdicts come from the equations alone: no data, no optimiser, no starting point. They say what no
+experiment of this design could ever resolve, as distinct from what this particular experiment happened
+not to.
 """)

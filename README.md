@@ -165,12 +165,28 @@ The distinction is the one worth having. A numerical result says *this experimen
 a parameter. A symbolic one says *no experiment of this design ever could*.
 
 The companion repository's flip-flop was derived by hand and then confirmed numerically, and a hand
-derivation is a claim. The prediction this script tests is written into its header: the one-compartment
-model should return `CL => :globally` with `ka` and `V` merely `:locally` — the real solution and its
-mirror. If it returns anything else, the hand derivation is wrong.
+derivation is a claim. The prediction: the one-compartment model should return `CL => :globally` with
+`ka` and `V` merely `:locally` — the real solution and its mirror.
 
-**Results pending** — the script is written and the prediction is on record; the output goes here once
-it has been run and read, rather than being filled in from expectation.
+**The first run refuted it**, returning `ka => :locally` and everything else, `CL` included,
+`:nonidentifiable`. The hand derivation was not what failed; the model specification was. By default the
+analysis treats every initial condition as an unknown, which here means **the dose is unknown** — and an
+unknown dose is fatal for a reason that has nothing to do with pharmacology, since multiplying the dose
+and the volume by the same factor leaves the observed concentration exactly unchanged. `V` goes, and
+`CL = ke·V` goes with it. The companion repository's derivation assumes a known dose throughout, writing
+`D` explicitly into the Bateman function, so the two were answering different questions.
+
+The tell was in the output: `gut(t)` and `central(t)` appear in the non-identifiable list, which is the
+analysis reporting the initial conditions as unknowns.
+
+The script now runs both cases, because the gap between them is a result in its own right: it prices
+what knowing the dose buys you. With the dose known the restated prediction is the original one, since
+the observable content of the curve is the *set* of two exponential rates plus one amplitude — the set
+does not say which rate is absorption, which is the flip-flop, so `ka` and `V` should be `:locally`,
+while `CL = ke·V` maps under the exchange to `ka·(V·ke/ka) = ke·V` and should be `:globally`.
+
+**Dose-known results pending** — the prediction is on record above and goes here once run, rather than
+being filled in from expectation.
 
 ### Identifiability without a profile likelihood
 
