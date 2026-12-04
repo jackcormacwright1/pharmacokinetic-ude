@@ -136,8 +136,9 @@ repository was built to demonstrate, and it is the least interesting one here.
 
 | | |
 |---|---|
-| ![recovery](figures/fig1_recovery.png) | **The same model, the same truth, with and without noise.** Blue sits on the true clearance. Orange is the identical setup with the noise a real assay delivers. |
-| ![ensemble](figures/fig2_ensemble.png) | **Twenty fits to subject 1's real data**, all within a factor of two of the best. They agree closely on a function that is not clearance, and fan out beyond the last sample. |
+| ![recovery](figures/fig1_recovery.png) | **The same model, the same truth, with and without noise.** Blue sits exactly on the true clearance. Orange is the identical setup with a realistic residual scale added — three orders of magnitude away. |
+| ![ensemble](figures/fig2_ensemble.png) | **Seventeen fits to subject 1's real data**, those within a factor of two of the best post-dose loss. They agree on a shape that is not clearance, disagree on its level by two orders of magnitude at low concentration, and fan out entirely beyond the last sample. |
+| ![paired](figures/fig3_paired.png) | **Thirty noisy datasets, both models, paired by draw.** Each point is one draw; the diagonal is equal error. Points cluster against the left edge — eleven noisy points barely move the mechanistic fit — while rising up the y-axis, and nearly all sit above the line. |
 
 ---
 
