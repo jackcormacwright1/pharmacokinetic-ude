@@ -36,6 +36,41 @@ on the log scale and would produce different fits.
 sum_of_squares(predicted, observed) = sum(abs2, observed .- predicted)
 
 """
+    baseline_ssr(times, observed) -> Float64
+
+The part of any residual sum of squares that no parameter can touch.
+
+An oral model predicts a concentration of exactly zero at t = 0, for every parameter set, because the
+drug has not been absorbed yet. Several subjects nonetheless record a positive concentration there, and
+those points are kept (see `data.jl` for why). The consequence is arithmetic rather than philosophical:
+a subject with 0.74 mg/L at t = 0 contributes 0.74^2 = 0.5476 to the loss of *every* model ever fitted
+to them, and no optimiser can reduce it.
+
+That matters more than it sounds. Subject 1's best universal differential equation reaches a total SSR
+of 0.574, of which 0.5476 is this floor — leaving **0.026 across the ten post-dose observations.** The
+headline "the UDE fits seven times better than the mechanistic model" is computed on totals and badly
+understates what is happening: on the part the optimiser can actually change, the reduction is 142-fold,
+and a residual that small over ten points is interpolation rather than fitting.
+
+It also matters for selecting an ensemble. Keeping fits within a factor of two of the best *total* SSR
+sounds strict and is not: it admits a post-dose SSR of 0.600 against the best fit's 0.026, twenty-three
+times as much error in the only part that varies.
+"""
+function baseline_ssr(times, observed)
+    times = collect(times)
+    observed = collect(observed)
+    return sum(abs2, observed[times .== 0])
+end
+
+"""
+    post_dose_ssr(total, times, observed) -> Float64
+
+The residual sum of squares with the unfittable baseline removed. This is the quantity to compare models
+on, and the quantity to filter an ensemble on.
+"""
+post_dose_ssr(total, times, observed) = total - baseline_ssr(times, observed)
+
+"""
     mechanistic_loss(p, dose, times, observed)
 """
 function mechanistic_loss(p, dose, times, observed)
@@ -97,7 +132,9 @@ function fit_mechanistic(dose, times, observed)
     problem = OPT.OptimizationProblem(objective, start)
     solution = OPT.solve(problem, OptimJL.BFGS(); maxiters = 500)
     p = solution.u
-    return (parameters = p, loss = mechanistic_loss(p, dose, times, observed),
+    total = mechanistic_loss(p, dose, times, observed)
+    return (parameters = p, loss = total,
+            post_dose_loss = post_dose_ssr(total, times, observed),
             ka = exp(p.logka), CL = exp(p.logCL), V = exp(p.logV))
 end
 
@@ -140,8 +177,9 @@ function fit_ude(dose, times, observed;
         current = OPT.solve(problem, OptimJL.BFGS(); maxiters = 200).u
     end
 
+    total = ude_loss(current, dose, times, observed, network, state)
     return (parameters = current, network = network, state = state, seed = seed,
-            loss = ude_loss(current, dose, times, observed, network, state),
+            loss = total, post_dose_loss = post_dose_ssr(total, times, observed),
             ka = exp(current.logka), V = exp(current.logV))
 end
 
@@ -174,14 +212,20 @@ end
 Keep the fits that describe the data about as well as the best one does.
 
 A fit that is ten times worse has not found a different equally good explanation, it has failed, and
-including it would overstate the spread. The threshold is deliberately generous and deliberately crude:
+including it would overstate the spread.
+
+The comparison is on `post_dose_loss`, not the total. Every fit to a subject carries the same unfittable
+baseline residual (see `baseline_ssr`), and for subject 1 that floor is 0.5476 against a best total of
+0.574 — so a factor of two on the total is a factor of twenty-three on the part that actually varies.
+Filtering on the total would admit fits that are nowhere near equally good and call the resulting spread
+agreement. The threshold is deliberately generous and deliberately crude:
 unlike the F-based threshold in the companion repository there is no sampling theory behind it, because
 the number of effective parameters in a regularised-by-early-stopping neural network is not a number
 anyone can write down honestly.
 """
 function acceptable(fits; factor::Real = 2.0)
-    best = minimum(fit.loss for fit in fits)
-    return [fit for fit in fits if fit.loss <= best * factor]
+    best = minimum(fit.post_dose_loss for fit in fits)
+    return [fit for fit in fits if fit.post_dose_loss <= best * factor]
 end
 
 """

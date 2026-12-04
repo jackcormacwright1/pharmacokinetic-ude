@@ -106,13 +106,33 @@ import ComponentArrays as CA
         low, high = observed_range(truth)
         inside = range(max(low, 0.5), high, length = 20)
         learned = clearance_curve(fit, inside)
-        # Within a factor of two of the truth, across the sampled range. Loose, because the claim being
-        # tested is that the shape is recovered at all, not that it is recovered precisely.
-        @test Statistics.median(learned) ≈ cl rtol = 1.0
+
+        # `median(learned) ≈ cl rtol = 1.0` was the original assertion here and it was very close to
+        # vacuous: for positive values that tolerance admits an estimate orders of magnitude too large,
+        # and a correct median can in any case sit in the middle of a wildly non-constant curve. Test
+        # the two quantities the README actually reports instead.
+        relative_error = Statistics.median(abs.(learned .- cl) ./ cl)
+        fold_range = maximum(learned) / minimum(learned)
+        @test relative_error < 0.25          # the level reports 0.0% on this case
+        @test fold_range < 1.5               # the truth is constant, so the right answer is 1.0
         @test all(learned .> 0)
     end
 
-    @testset "the learned function is determined only where the data is" begin
+    @testset "the unfittable baseline is accounted for" begin
+    # An oral model predicts exactly zero at t = 0 whatever its parameters, so a nonzero measurement
+    # there is a floor under every fit's loss. Subject 1's is 0.74 mg/L, contributing 0.5476 to a best
+    # total of 0.574 — most of it. Comparing models or filtering an ensemble on totals rather than on
+    # the post-dose part compares mostly this constant.
+    table = load_theophylline()
+    _, times, observed = subject_data(table, 1)
+    floor_value = PKUDE.baseline_ssr(times, observed)
+    @test floor_value ≈ 0.74 ^ 2 rtol = 1e-9
+    @test PKUDE.post_dose_ssr(0.574, times, observed) ≈ 0.574 - 0.74 ^ 2 rtol = 1e-9
+    # A subject measured at zero before dosing has no floor at all.
+    @test PKUDE.baseline_ssr([0.0, 1.0], [0.0, 5.0]) == 0.0
+end
+
+@testset "the learned function is determined only where the data is" begin
         # The repository's headline claim, asserted rather than asserted-in-prose. Fit an ensemble from
         # different random initialisations, keep the members that describe the data about equally well,
         # and compare how much they disagree inside the observed concentration range against outside it.
@@ -120,7 +140,9 @@ import ComponentArrays as CA
         dose, times, observed = subject_data(table, 1)
 
         fits = ensemble_fit(dose, times, observed; replicates = 6, adam_iters = 200)
+        # Filtering is on post-dose loss, so the factor means what it says.
         good = acceptable(fits; factor = 2.0)
+        @test all(fit.post_dose_loss < fit.loss for fit in fits)
         @test length(good) >= 2                   # otherwise there is no ensemble to compare
 
         low, high = observed_range(observed)

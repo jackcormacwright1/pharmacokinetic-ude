@@ -38,10 +38,22 @@ println(" (this is the slow part)")
 fits = ensemble_fit(dose, times, observed; replicates = REPLICATES, adam_iters = 400)
 good = acceptable(fits; factor = 2.0)
 losses = [f.loss for f in fits]
-@printf("  losses: best %.3f, median %.3f, worst %.3f\n", minimum(losses),
-        Statistics.median(losses), maximum(losses))
-@printf("  %d of %d fits are within a factor of two of the best and are kept\n", length(good), length(fits))
-@printf("  mechanistic SSR for comparison: %.3f\n\n", reference.loss)
+post = [f.post_dose_loss for f in fits]
+floor_value = PKUDE.baseline_ssr(times, observed)
+
+# Both totals, because the difference between them is most of the story. The baseline is the squared
+# measurement at t = 0, which an oral model must predict as zero whatever its parameters, so no fit can
+# reduce it and every comparison on totals is mostly comparing it.
+@printf("  unfittable baseline (the t=0 measurement, %.2f mg/L squared): %.4f\n", 
+        maximum(observed[times .== 0]), floor_value)
+@printf("  total SSR     : best %.3f, median %.3f, worst %.3f\n",
+        minimum(losses), Statistics.median(losses), maximum(losses))
+@printf("  post-dose SSR : best %.4f, median %.4f, worst %.4f   <- the part the optimiser can change\n",
+        minimum(post), Statistics.median(post), maximum(post))
+@printf("  %d of %d fits are within a factor of two of the best POST-DOSE loss and are kept\n",
+        length(good), length(fits))
+@printf("  mechanistic model: total %.3f, post-dose %.4f\n", reference.loss, reference.post_dose_loss)
+@printf("  reduction on the part that varies: %.0fx\n\n", reference.post_dose_loss / minimum(post))
 
 # One row per ensemble member per concentration: the raw material for the figure, and for anyone who
 # wants to check the summary rather than take it.
