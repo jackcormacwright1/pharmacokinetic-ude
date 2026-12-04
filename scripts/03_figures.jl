@@ -80,4 +80,32 @@ Plots.plot!(plot2, summary.concentration, summary.mechanistic,
 Plots.ylims!(plot2, 1e-4, 10.0)
 Plots.savefig(plot2, joinpath(FIGURES, "fig2_ensemble.png"))
 
-println("wrote figures/fig1_recovery.png and figures/fig2_ensemble.png")
+# --- figure 3: the paired comparison, if 05 has been run -----------------------------------------
+#
+# The question this answers cannot be answered by either model alone: eleven noisy points damage any
+# fit, so the UDE's parameter error only means something against what the mechanistic model suffered on
+# the *same* data. A paired plot puts each draw at one point, with the diagonal as "no worse".
+
+paired_path = joinpath(RESULTS, "paired.csv")
+if isfile(paired_path)
+    paired = CSV.read(paired_path, DF.DataFrame)
+    mech = paired[paired.model .== "mechanistic", :]
+    ude = paired[paired.model .== "UDE", :]
+
+    plot3 = Plots.plot(xlabel = "mechanistic model: fold error on the same data",
+                       ylabel = "UDE: fold error",
+                       xscale = :log10, yscale = :log10, legend = :outerbottom,
+                       title = "Same thirty noisy datasets, both models, paired by draw")
+    limit = max(maximum(ude.ka_fold_error), maximum(ude.V_fold_error), 2.0) * 1.3
+    Plots.plot!(plot3, [1.0, limit], [1.0, limit], color = TRUTH_COLOUR, linestyle = :dash,
+                linewidth = 1.5, label = "equal error (below this line the UDE is better)")
+    Plots.scatter!(plot3, mech.ka_fold_error, ude.ka_fold_error,
+                   color = CASE_COLOURS[1], markerstrokewidth = 0, markersize = 5, label = "ka")
+    Plots.scatter!(plot3, mech.V_fold_error, ude.V_fold_error,
+                   color = CASE_COLOURS[2], markerstrokewidth = 0, markersize = 5, label = "V")
+    Plots.savefig(plot3, joinpath(FIGURES, "fig3_paired.png"))
+    println("wrote figures/fig1_recovery.png, fig2_ensemble.png and fig3_paired.png")
+else
+    println("wrote figures/fig1_recovery.png and figures/fig2_ensemble.png")
+    println("(run scripts/05_paired.jl for figure 3)")
+end

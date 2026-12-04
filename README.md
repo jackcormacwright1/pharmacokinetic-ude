@@ -43,95 +43,92 @@ Or so the framing goes. Testing that claim is most of what follows.
 
 ## What it finds
 
-> **Under revision.** An external review of the committed outputs found three claims below that this
-> repository's own numbers do not support as stated. The arithmetic has been checked and the corrections
-> are in place; two figures that depend on a changed ensemble filter are being recomputed and are marked
-> where they appear. The original claims are shown struck through rather than deleted.
-
 **1. Given correct physics and perfect data, the method works exactly.**
 Fitted to noise-free data generated from the mechanistic model, where the true clearance function is a
 horizontal line at CL, the network returns that line: **0.0% median error** across the sampled range,
 fold-range **1.0×**, and the retained mechanistic parameters come back at `ka` = 1.500 against a true
-1.500 and `V` = 0.450 against a true 0.450. Residual sum of squares 5.4e-12.
+1.500 and `V` = 0.450 against a true 0.450. Residual sum of squares 5.4e-12. The method works.
 
-**2. Add realistic noise to the same correct model and it falls apart.**
+**2. Add realistic noise to the same correct model and the learned function is destroyed — but that is
+only half the question.**
 Keeping the physics exactly right and adding σ = 0.73 mg/L — **the residual scale of a one-compartment
-fit to subject 1**, which bounds the assay error from above rather than measuring it, since it also
-contains whatever the model misses — the learned clearance swings **1188-fold** across the sampled
-range, with a median error of **835%**.
+fit to subject 1**, which bounds assay error from above rather than measuring it, since it also contains
+whatever the model misses — the learned clearance swings 1188-fold, and the retained mechanistic
+parameters come back at `ka` = 3.011 against a true 1.500 and `V` = 0.254 against a true 0.450.
 
-And the damage is not confined to the learned term. The retained mechanistic parameters, the ones a UDE
-is supposed to keep interpretable, come back at `ka` = 3.011 against a true 1.500 and `V` = 0.254
-against a true 0.450 — out by factors of 2.0 and 1.8. **A flexible term elsewhere in the model does not
-leave the known physics alone.**
+A single draw cannot say whether that is the network's doing or simply what eleven noisy points do to
+any fit. **The matched comparison answers it.** Both models fitted to the same thirty noisy datasets:
 
-This rests on **one noise draw and one initialisation**, so it is a counterexample to the claim that
-retaining mechanistic terms protects their interpretation, and nothing more. It cannot say how often the
-failure occurs, and it compares the UDE against the truth without asking what eleven noisy points would
-have done to the *mechanistic* fit on the same data. `scripts/05_paired.jl` supplies that missing
-baseline over thirty matched draws.
+| | `ka` error (median) | 90th pct | `V` error (median) | 90th pct | post-dose SSR |
+|---|---|---|---|---|---|
+| mechanistic | **1.18×** | 1.42× | **1.05×** | 1.14× | 3.265 |
+| UDE | **1.76×** | 5.04× | **1.70×** | 6.64× | 0.482 |
+
+Paired within each draw, the UDE is **1.53× worse on `ka` in 28 of 30 draws** and **1.60× worse on `V`
+in 29 of 30**. Eleven noisy points barely trouble the mechanistic fit — 18% on `ka`, 5% on `V`. The
+damage is the network's, and it is systematic rather than a bad seed.
+
+So the sharpest statement this repository can make: **the UDE fits the post-dose data 6.8 times better
+while being worse on the parameters it was supposed to protect, in 28 to 29 of 30 matched draws.** A
+universal differential equation's premise is that retaining mechanistic terms keeps them interpretable.
+It does not. A flexible term elsewhere gives the fit somewhere else to put the error.
+
+And it never once recovers the constant it was asked for. Across thirty draws the learned clearance
+spans a median of **1,222-fold** where the truth is 1.0×, and **no draw comes within a factor of two**:
+29 of 30 exceed 10×, 20 of 30 exceed 100×, 8 of 30 exceed a million-fold. (The extreme tail runs to
+10¹², which is a degenerate fit rather than a measurement, so the distribution is reported instead of a
+worst case.)
 
 **3. On real data the ensemble pins a qualitative feature and not its magnitude.**
-Fitted to subject 1's eleven measurements from twenty random initialisations, the learned clearance at
-three selected concentrations:
+Fitted to subject 1's eleven measurements from twenty random initialisations, at three concentrations:
 
-| concentration | median clearance | range across the twenty fits |
+| concentration | median clearance | range across fits |
 |---|---|---|
 | 1.13 mg/L | 1.072 | 0.0181 – 2.3335 — a **129× spread** |
 | 5.07 mg/L | **0.0045** | 0.00114 – 0.00824 |
 | 9.87 mg/L | 0.0890 | 0.0400 – 0.1259 |
 
 **All twenty fits** put clearance at 5.07 mg/L below its value at both other concentrations, and the
-range at 5.07 does not overlap the range at 9.87 — so the mid-range minimum is established directly,
-not inferred from a median. But at 1.13 mg/L the fits differ 129-fold and that range **includes the
-mechanistic constant of 0.0199**. The optimiser finds a qualitative shape reliably while leaving its
-magnitude unresolved by two orders of magnitude inside the observed range.
+range at 5.07 does not overlap the range at 9.87 — the mid-range minimum is established directly, not
+inferred from a median. But at 1.13 mg/L the fits differ 129-fold and that range **includes the
+mechanistic constant of 0.0199**. The optimiser finds a shape reliably and leaves its level unresolved
+by two orders of magnitude inside the observed range. Across all grid points the median curve spans
+**291-fold**.
 
-Across the whole sampled range the median curve spans **291-fold**. ~~240-fold~~ — the earlier figure
-came from the three hand-picked concentrations above rather than from all grid points.
+Agreement among twenty fits is the evidence usually cited for trusting a result. It establishes the
+shape. It says nothing about the level.
 
-**Twenty out of twenty agreeing is exactly the evidence that would normally be cited for trusting a
-result.** It establishes the shape. It says nothing about the level.
+**4. Noise alone is sufficient to produce this, which is not the same as showing it is the cause.**
+Two explanations compete: the network absorbs measurement noise, or it absorbs real structure a
+one-compartment model misses — and subject 1 is where the companion repository found a two-compartment
+model fitting 26% better. Finding (2) shows noise is *sufficient*: correct physics plus a realistic
+residual scale produces larger distortion than the real data shows, in every one of thirty draws. It
+does not establish that noise is what happened here, and this repository does not claim it does.
 
-**4. Noise alone can produce a larger distortion than subject 1 shows.**
-~~It is the noise, not missing physics.~~ Two explanations compete for the shape in (3): the network is
-absorbing measurement noise, or it is absorbing real structure a one-compartment model misses — and
-subject 1 is where the companion repository found a two-compartment model fitting 26% better.
-
-Finding (2) shows noise is *sufficient*: correct physics plus a realistic residual scale produces a
-1188-fold swing against the 291-fold seen on real data. It does not establish that noise is what
-happened here, and one draw cannot.
-
-~~It is fitting 5.5 times better than the missing compartment can explain.~~ That sentence compared
-remaining SSRs (3.164/0.574); comparing improvements over the one-compartment model gives 3.31, and
-neither attributes residual variation to noise or physiology. **The baseline decomposition makes the
-point properly.**
-
-**5. Most of every SSR in this repository is unfittable, and that changes the comparisons.**
+**5. Most of every SSR here is unfittable, and that changes the comparisons.**
 Subject 1's concentration at t = 0 is 0.74 mg/L. An oral model predicts exactly zero there for every
-parameter set, so that single observation contributes 0.74² = **0.5476 to the loss of every model ever
+parameter set, so that one observation contributes 0.74² = **0.5476 to the loss of every model ever
 fitted to this subject.**
 
 | model | total SSR | baseline | post-dose SSR |
 |---|---|---|---|
 | one-compartment | 4.286 | 0.5476 | 3.7384 |
 | two-compartment | 3.164 | 0.5476 | 2.6164 |
-| UDE, best of twenty | 0.574 | 0.5476 | **0.0264** |
+| UDE, best of twenty | 0.574 | 0.5476 | **0.0267** |
 
-**0.026 across ten observations is interpolation, not fitting** — and it is the clearest demonstration
-in this repository that eleven points cannot constrain twenty-seven parameters. On the part an optimiser
-can actually change, the UDE's reduction over the mechanistic model is **142-fold**, not the ~~7.5×~~
-the totals suggested.
+**0.027 across ten observations is interpolation, not fitting** — the clearest demonstration here that
+eleven points cannot constrain twenty-seven parameters. On the part an optimiser can change, the UDE's
+reduction over the mechanistic model is **140-fold**, where the totals suggested 7.5×.
 
-It also means the ensemble filter was far laxer than it read. "Within a factor of two of the best total
-SSR" admits a post-dose SSR of 0.600 against the best fit's 0.026 — **twenty-three times the error** in
-the only part that varies. `acceptable` now filters on post-dose loss, and the spread figures in (6) are
-being recomputed under it.
+It also means an ensemble filtered on totals is barely filtered at all: "within a factor of two of the
+best total" admits a post-dose SSR of 0.600 against the best fit's 0.027, **twenty-three times the error
+in the only part that varies.** Filtering on post-dose loss instead keeps **17 of 20** fits rather than
+20 of 20.
 
 **6. Outside the data it is unconstrained, as expected.**
-The ensemble's spread was 1.57× its own median inside the sampled range and 11.09× beyond it. *Pending
-recomputation under the corrected filter.* This was the finding the repository was built to demonstrate,
-and it is the least interesting one here.
+Under the corrected filter the ensemble's spread is **1.51×** its own median inside the sampled range
+and **7.92×** beyond it — 5.2 times less determined where no sample was taken. This was the finding the
+repository was built to demonstrate, and it is the least interesting one here.
 
 ---
 
